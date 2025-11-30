@@ -1,0 +1,111 @@
+x86 Assembly Language Quick Summary (2025 edition)x86 assembly (32-bit and 64-bit) is the human-readable form of machine code for Intel/AMD processors. Below is a concise but practical cheat-sheet covering the essentials used in real-world code (Windows, Linux, reverse engineering, bootloaders, etc.).1. Registers (x86-64 focus, 32-bit in parentheses)General Purpose (64-bit)
+RAX (EAX, AX, AL/AH) – accumulator
+RBX (EBX) – base
+RCX (ECX) – counter (loop, shift count)
+RDX (EDX) – data (I/O, mul/div)
+RSI (ESI) – source index (string ops)
+RDI (EDI) – destination index (string ops)
+RBP (EBP) – base pointer (frame pointer)
+RSP (ESP) – stack pointer
+R8–R15 – additional GPRs (R8D/R8W/R8B for lower parts)Legacy 32-bit only
+ESI, EDI, EBP, ESP still exist but are 32-bit parts of RSI/RDI etc.Segment registers (rarely used in 64-bit long mode)
+CS, DS, SS, ES, FS, GS (FS/GS used for thread-local storage on Windows/Linux)Special
+RIP (EIP) – instruction pointer
+RFLAGS (EFLAGS) – flags (ZF, CF, SF, OF, PF, etc.)2. Calling Conventions (most common)Windows x64 (Microsoft) 
+
+    Parameters 1-4: RCX, RDX, R8, R9 
+    Rest on stack 
+    Caller cleans stack 
+    Callee must preserve: RBX, RBP, RDI, RSI, R12–R15 
+    Return in RAX
+
+System V AMD64 (Linux/macOS) 
+
+    Parameters 1-6: RDI, RSI, RDX, RCX, R8, R9 
+    Rest on stack 
+    Callee preserves: RBX, RBP, R12–R15 
+    Return in RAX (and RDX for 128-bit)
+
+3. Syntax Flavors
+
+    Intel syntax (NASM, MASM, most tutorials): mov rax, 42 
+    AT&T syntax (GAS, gcc/as): movq $42, %rax
+
+This summary uses Intel syntax (more common in reverse engineering and Windows dev).4. Core Instructions (most frequently used)Data movement
+mov dest, src
+lea dest, [src] ; load effective address
+push src / pop dest
+xchg dest, srcArithmetic
+add/sub dest, src
+inc/dec dest
+imul src (or imul dest, src)
+idiv src ; divides RDX:RAX by src
+mul src ; unsigned multiply RAX * src → RDX:RAXLogic
+and/or/xor/not dest, src
+shl/shr dest, count (or CL)
+sal/sar ; arithmetic shift
+rol/ror/rcl/rcr ; rotatesControl flow
+jmp label
+je/jz, jne/jnz, ja/jnbe, jb/jnae, jg/jnle, jl/jnge, etc.
+loop label ; RCX--, jump if RCX != 0
+call label / ret
+syscall (Linux) ; fast system call in 64-bit
+sysenter / sysexit (old 32-bit)String ops (REP prefix)
+movsb/movsw/movsd/movsq
+cmpsb/scasb/stosb/lodsb
+rep / repe/repz / repne/repnzMiscellaneous
+nop
+cpuid ; processor info
+rdtsc ; timestamp counter
+cmp dest, src ; sets flags only
+test dest, src ; bitwise AND, sets flags
+bt/bts/btr/btc dest, bit ; bit test/manipulate5. Addressing Modes[reg] ; memory at reg
+[label] ; absolute address
+[rip + disp32] ; PC-relative (64-bit default)
+[rax + rbx4 + 123] ; SIB + displacement
+disp32[rbx8] ; etc.6. Common PrefixesREX.W / REX.R etc. (64-bit, generated automatically by assembler)
+LOCK (atomic ops)
+REP / REPE / REPNE
+66h (operand-size override)
+67h (address-size override)7. System Calls (quick reference)Linux x86-64
+rax = syscall number
+rdi, rsi, rdx, r10, r8, r9 = args
+syscall
+Common: write(1)=1, read(0)=0, exit(60)=60Windows x64
+Use WinAPI (call via dll) or syscall numbers (undocumented, change per version). Usually you just call functions from ntdll/kernel32.8. Typical Skeleton (NASM 64-bit Linux)
+asm
+
+section .text
+global _start
+
+_start:
+    mov     rax, 1          ; sys_write
+    mov     rdi, 1          ; stdout
+    lea     rsi, [msg]      ; buffer
+    mov     rdx, msg.len
+    syscall
+
+    mov     rax, 60         ; sys_exit
+    xor     rdi, rdi
+    syscall
+
+section .data
+msg:    db "Hello, world!", 10
+.len:   equ $ - msg
+
+9. Useful One-liners / Tricks
+
+    Zero a register fast: xor eax, eax (or xor rax, rax)
+    Sign-extend 32→64: mov eax, imm32 → automatically zero-extends to rax
+    Clear register without xor dependency: sub rax, rax
+    Fast 64-bit absolute jump/call in position-independent code: mov rax, addr ; call rax
+
+Tools (2025)
+
+    NASM/YASM (Intel syntax, great for bootloaders)
+    GAS (GNU assembler, AT&T)
+    MASM (Microsoft, Windows)
+    objdump/readelf/capstone/keystone (disassembly/assembly engines)
+    RADARE2, Ghidra, IDA Pro (reverse engineering)
+
+Assembling
